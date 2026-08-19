@@ -3,7 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.neighbors import KNeighborsClassifier
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
@@ -31,16 +31,18 @@ X_train, X_test, y_train, y_test = train_test_split(
 print(f"Training samples : {len(X_train)}")
 print(f"Testing samples  : {len(X_test)}")
 
-# Find the best k by testing a range of neighbor counts
+# Find the best k using 5-fold cross-validation on the TRAINING set only —
+# the test set is never touched during k selection, so the final test
+# accuracy is not inflated by tuning on it
 k_range = range(1, 21)
 k_scores = []
 for k in k_range:
     knn = KNeighborsClassifier(n_neighbors=k)
-    knn.fit(X_train, y_train)
-    k_scores.append(accuracy_score(y_test, knn.predict(X_test)))
+    cv_scores = cross_val_score(knn, X_train, y_train, cv=5)
+    k_scores.append(cv_scores.mean())
 
 best_k = k_range[int(np.argmax(k_scores))]
-print(f"\nBest k value: {best_k} (Accuracy: {max(k_scores)*100:.2f}%)")
+print(f"\nBest k value: {best_k} (Cross-Validation Accuracy: {max(k_scores)*100:.2f}%)")
 
 # Train KNN with the best k
 knn_model = KNeighborsClassifier(n_neighbors=best_k)
@@ -71,8 +73,8 @@ axes[0].set_yticklabels(fault_names, rotation=0, fontsize=8)
 axes[1].plot(list(k_range), [s*100 for s in k_scores], marker='o', color='purple')
 axes[1].axvline(best_k, color='red', linestyle='--', alpha=0.6, label=f'Best k = {best_k}')
 axes[1].set_xlabel("Number of Neighbors (k)")
-axes[1].set_ylabel("Accuracy (%)")
-axes[1].set_title("KNN Accuracy vs k")
+axes[1].set_ylabel("Cross-Validation Accuracy (%)")
+axes[1].set_title("KNN Cross-Validation Accuracy vs k")
 axes[1].legend()
 axes[1].grid(alpha=0.3)
 
